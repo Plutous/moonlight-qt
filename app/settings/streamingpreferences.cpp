@@ -353,7 +353,7 @@ void StreamingPreferences::reload()
     videoEnhancement = settings.value(SER_VIDEOENHANCEMENT, false).toBool();
     enableMicrophone = settings.value(SER_MICROPHONE, false).toBool();
     overlayMenuPosition = loadOverlayMenuPlacement(settings);
-    autoUpdateCheck = settings.value(SER_AUTOUPDATECHECK, true).toBool();
+    autoUpdateCheck = settings.value(SER_AUTOUPDATECHECK, false).toBool();
     usbForwardingEnabled = settings.value(SER_USBFORWARDING, false).toBool();
     m_UsbForwardingBoundDevices = settings.value(SER_USBFORWARDINGBOUND, QStringList()).toStringList();
     // macOS-only in the UI; the flag only gates the macOS host->client file

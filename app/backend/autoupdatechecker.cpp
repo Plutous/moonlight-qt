@@ -106,11 +106,9 @@ AutoUpdateChecker::AutoUpdateChecker(QObject* parent) : QObject(parent)
 
 bool AutoUpdateChecker::supportsUpdateCheck() const
 {
-#if defined(Q_OS_WIN32) || defined(Q_OS_DARWIN) || defined(STEAM_LINK) || defined(APP_IMAGE)
-    return true;
-#else
+    // 本地构建永久关闭更新检查：启动自动检查、关于页「立即检查」以及
+    // 更新清单/GitHub API 请求都在 checkForUpdates() 中由此统一拦截。
     return false;
-#endif
 }
 
 QString AutoUpdateChecker::releasePageUrl() const

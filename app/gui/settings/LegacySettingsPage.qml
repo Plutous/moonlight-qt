@@ -6,6 +6,7 @@ import ".."
 import "../theme"
 import "../Brand.js" as Brand
 
+import AutoUpdateChecker 1.0
 import StreamingPreferences 1.0
 import SdlGamepadKeyNavigation 1.0
 import ComputerManager 1.0
@@ -448,6 +449,7 @@ Column {
         }
 
         ToggleRow {
+            applicable: AutoUpdateChecker.supportsUpdateCheck()
             title: qsTr("Automatically check for updates")
             searchKeywords: "Automatically check for updates"
             description: Brand.text(qsTr("Check for new versions of Moonlight when the app starts."))
