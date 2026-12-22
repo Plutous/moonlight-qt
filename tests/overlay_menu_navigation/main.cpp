@@ -1,4 +1,5 @@
 #include "../../app/streaming/video/overlaymenupanel.h"
+#include "../../app/settings/streamingshortcuts.h"
 #include <QGuiApplication>
 #include <QFontDatabase>
 #include <QCursor>
@@ -82,6 +83,32 @@ int main(int argc, char **argv)
     panel.updateGamepadMouseState(false);
     panel.updateRemoteUsbState(true, OverlayMenuPanel::RemoteUsbState::Available, devices, {},
                                QStringLiteral("1 available"));
+
+    // 回归：悬浮菜单的快捷键提示必须展示生效配置，而不是写死的默认组合。
+    {
+        auto *shortcuts = StreamingShortcuts::get();
+        const auto fullscreen = StreamingShortcuts::ToggleFullScreen;
+        const QString defaultText = shortcuts->displayText(fullscreen);
+        if (panel.detailOf(OverlayMenuPanel::MenuAction::ToggleFullScreen) != defaultText) {
+            qFatal("fullscreen shortcut hint does not match the effective binding");
+        }
+        const StreamingShortcuts::Binding custom{ StreamingShortcuts::CtrlModifier |
+                                                      StreamingShortcuts::AltModifier |
+                                                      StreamingShortcuts::ShiftModifier,
+                                                  Qt::Key_Y };
+        if (!shortcuts->setBinding(fullscreen, custom)) {
+            qFatal("failed to apply a custom fullscreen shortcut in the regression test");
+        }
+        panel.updateRemoteUsbState(true, OverlayMenuPanel::RemoteUsbState::Available, devices, {},
+                                   QStringLiteral("1 available"));
+        if (panel.detailOf(OverlayMenuPanel::MenuAction::ToggleFullScreen) !=
+            shortcuts->displayText(fullscreen)) {
+            qFatal("fullscreen shortcut hint did not follow the custom binding");
+        }
+        shortcuts->resetAction(fullscreen);
+        panel.updateRemoteUsbState(true, OverlayMenuPanel::RemoteUsbState::Available, devices, {},
+                                   QStringLiteral("1 available"));
+    }
 
     if (app.arguments().contains(QStringLiteral("--interactive"))) {
         MenuPreview preview(panel);

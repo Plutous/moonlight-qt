@@ -254,7 +254,8 @@ public:
     QString getUnmappedGamepads();
 
     // KeyCombo 枚举（公开以便 OverlayMenu 等外部组件调用）
-    enum KeyCombo {
+    enum KeyCombo
+    {
         KeyComboQuit,
         KeyComboUngrabInput,
         KeyComboToggleFullScreen,
@@ -266,12 +267,14 @@ public:
         KeyComboTogglePointerRegionLock,
         KeyComboQuitAndExit,
         KeyComboToggleKeyboardGrab,
+        KeyComboToggleOverlayMenu,
         KeyComboMax
     };
 
     // 公开 performSpecialKeyCombo 以便从悬浮菜单调用
     void performSpecialKeyCombo(KeyCombo combo);
     KeyCombo matchSpecialKeyCombo(const SDL_KeyboardEvent& event) const;
+    bool isKeyBoundToAction(const SDL_KeyboardEvent& event, KeyCombo combo) const;
     static QVariantList streamingKeyboardShortcuts(bool hasDesktopEnvironment);
     static QString gamepadQuitComboText(GamepadUiStyle style,
                                         StreamingPreferences::GamepadQuitCombo combo,

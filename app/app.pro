@@ -306,6 +306,7 @@ SOURCES += \
     backend/portableupdateinstaller.cpp \
     path.cpp \
     settings/mappingmanager.cpp \
+    settings/streamingshortcuts.cpp \
     gui/sdlgamepadkeynavigation.cpp \
     gui/shortcuttext.cpp \
     gui/windowplacement.cpp \
@@ -396,6 +397,7 @@ HEADERS += \
     backend/portableupdateinstaller.h \
     path.h \
     settings/mappingmanager.h \
+    settings/streamingshortcuts.h \
     gui/sdlgamepadkeynavigation.h \
     gui/shortcuttext.h \
     gui/windowplacement.h \

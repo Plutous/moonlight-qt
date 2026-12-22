@@ -1,5 +1,6 @@
 #include "overlaymenupanel.h"
 #include "gui/shortcuttext.h"
+#include "settings/streamingshortcuts.h"
 #include "uifont.h"
 #include "streaming/input/mousemodestatus.h"
 
@@ -94,6 +95,18 @@ int sliderPositionToBitrate(double sliderPosition)
 constexpr int kBitrateCommitDelayMs = 450;
 // Bottom hint bar height, shown only while a gamepad is connected
 constexpr int kGamepadHintBarHeight = 30;
+
+// 悬浮菜单里的提示必须展示当前生效的快捷键，而不是固定的默认组合。
+// 按默认主键定位到动作，已自定义时读取生效绑定；未纳入配置的组合
+// （例如 Sunshine 转发给主机的 Ctrl+Alt+Shift+N）仍走平台原生写法。
+QString streamingShortcutText(Qt::Key key)
+{
+    const auto action = StreamingShortcuts::actionForDefaultKey(key);
+    if (action != StreamingShortcuts::ActionCount) {
+        return StreamingShortcuts::get()->displayText(action);
+    }
+    return ShortcutText::streaming(key);
+}
 }
 
 OverlayMenuPanel::OverlayMenuPanel(QWindow* parent, OverlayWindowMode windowMode,
@@ -268,7 +281,7 @@ void OverlayMenuPanel::buildMenuLevels()
                           4, true, false, false });
     top.items.push_back(
         { tr("Toggle Fullscreen"),
-          m_FullscreenShortcutEnabled ? ShortcutText::streaming(Qt::Key_X) : QString(),
+          m_FullscreenShortcutEnabled ? streamingShortcutText(Qt::Key_X) : QString(),
           MenuItemType::Action, MenuAction::ToggleFullScreen, 0, true, false, false });
     top.items.push_back({ tr("Playback volume"),
                           {},
@@ -294,10 +307,10 @@ void OverlayMenuPanel::buildMenuLevels()
     // === Level 1: Quick Actions (keyboard shortcuts) ===
     MenuLevel shortcuts;
     shortcuts.title = tr("Quick Actions");
-    shortcuts.items.push_back({ tr("Quit Moonlight"), ShortcutText::streaming(Qt::Key_E),
+    shortcuts.items.push_back({ tr("Quit Moonlight"), streamingShortcutText(Qt::Key_E),
                                 MenuItemType::Action, MenuAction::QuitAndExit, 0, true, false,
                                 true });
-    QString statsDetail = ShortcutText::streaming(Qt::Key_S);
+    QString statsDetail = streamingShortcutText(Qt::Key_S);
     if (m_HasGamepads) {
         // 手柄组合键与键盘快捷键并列展示,按键名按实体手柄风格显示;
         // swapFaceButtons 时同样补偿到实际要按的物理键
@@ -309,13 +322,13 @@ void OverlayMenuPanel::buildMenuLevels()
     }
     shortcuts.items.push_back({ tr("Performance Stats"), statsDetail, MenuItemType::Action,
                                 MenuAction::ToggleStatsOverlay, 0, true, false, true });
-    shortcuts.items.push_back({ tr("Minimize"), ShortcutText::streaming(Qt::Key_D),
+    shortcuts.items.push_back({ tr("Minimize"), streamingShortcutText(Qt::Key_D),
                                 MenuItemType::Action, MenuAction::ToggleMinimize, 0, true, false,
                                 true });
-    shortcuts.items.push_back({ tr("Paste Clipboard"), ShortcutText::streaming(Qt::Key_V),
+    shortcuts.items.push_back({ tr("Paste Clipboard"), streamingShortcutText(Qt::Key_V),
                                 MenuItemType::Action, MenuAction::PasteText, 0, true, false,
                                 false });
-    shortcuts.items.push_back({ tr("Pointer Region Lock"), ShortcutText::streaming(Qt::Key_L),
+    shortcuts.items.push_back({ tr("Pointer Region Lock"), streamingShortcutText(Qt::Key_L),
                                 MenuItemType::Action, MenuAction::TogglePointerRegionLock, 0, true,
                                 false, false });
     m_MenuLevels.push_back(shortcuts);
@@ -354,16 +367,16 @@ void OverlayMenuPanel::buildMenuLevels()
     MenuLevel mouse;
     mouse.title = tr("Mouse");
     mouse.items.push_back({ MouseModeStatus::mouseMode(m_AbsoluteMouse),
-                            ShortcutText::streaming(Qt::Key_M), MenuItemType::Action,
+                            streamingShortcutText(Qt::Key_M), MenuItemType::Action,
                             MenuAction::ToggleMouseMode, 0, true, false, false });
     mouse.items.push_back({ MouseModeStatus::cursorMode(m_LocalCursor),
-                            ShortcutText::streaming(Qt::Key_C), MenuItemType::Action,
+                            streamingShortcutText(Qt::Key_C), MenuItemType::Action,
                             MenuAction::ToggleCursorHide, 0, true, false, false });
     mouse.items.push_back({ tr("Toggle Sunshine cursor"), m_SunshineCursorShortcutText,
                             MenuItemType::Action, MenuAction::ToggleHostCursor, 0,
                             m_SunshineCursorShortcut, false, false });
     mouse.items.push_back({ m_MouseCaptured ? tr("Ungrab Mouse") : tr("Capture Mouse"),
-                            ShortcutText::streaming(Qt::Key_Z), MenuItemType::Action,
+                            streamingShortcutText(Qt::Key_Z), MenuItemType::Action,
                             MenuAction::UngrabInput, 0, true, false, false });
     m_MenuLevels.push_back(std::move(mouse));
 

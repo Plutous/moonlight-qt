@@ -1,4 +1,5 @@
 #include "streamingpreferences.h"
+#include "streamingshortcuts.h"
 #include "utils.h"
 #include <Limelight.h>
 
@@ -1165,4 +1166,68 @@ int StreamingPreferences::getDefaultBitrate(int width, int height, int fps, bool
     }
 
     return qRound(resolutionFactor * frameRateFactor) * 1000;
+}
+
+QVariantList StreamingPreferences::streamingShortcutRows() const
+{
+    return StreamingShortcuts::get()->rows(true);
+}
+
+QVariantMap StreamingPreferences::checkStreamingShortcut(int action, int modifiers, int key) const
+{
+    const auto native = StreamingShortcuts::nativeModifiersFromQt(Qt::KeyboardModifiers(modifiers));
+    const auto result =
+        StreamingShortcuts::get()->validate(static_cast<StreamingShortcuts::Action>(action),
+                                            StreamingShortcuts::Binding{ native, key });
+
+    return QVariantMap{
+        { QStringLiteral("ok"), result.ok },
+        { QStringLiteral("reason"), int(result.reason) },
+        { QStringLiteral("conflictAction"), int(result.conflictAction) },
+        { QStringLiteral("conflictTitle"),
+          result.conflictAction != StreamingShortcuts::ActionCount
+              ? StreamingShortcuts::get()->translatedTitle(result.conflictAction)
+              : QString() },
+    };
+}
+
+bool StreamingPreferences::setStreamingShortcut(int action, int modifiers, int key)
+{
+    const auto native = StreamingShortcuts::nativeModifiersFromQt(Qt::KeyboardModifiers(modifiers));
+    const bool ok =
+        StreamingShortcuts::get()->setBinding(static_cast<StreamingShortcuts::Action>(action),
+                                              StreamingShortcuts::Binding{ native, key });
+    if (ok) {
+        emit streamingShortcutsChanged();
+    }
+    return ok;
+}
+
+void StreamingPreferences::resetStreamingShortcut(int action)
+{
+    StreamingShortcuts::get()->resetAction(static_cast<StreamingShortcuts::Action>(action));
+    emit streamingShortcutsChanged();
+}
+
+void StreamingPreferences::resetAllStreamingShortcuts()
+{
+    StreamingShortcuts::get()->resetAll();
+    emit streamingShortcutsChanged();
+}
+
+QString StreamingPreferences::streamingShortcutDisplayText(int action) const
+{
+    return StreamingShortcuts::get()->displayText(static_cast<StreamingShortcuts::Action>(action));
+}
+
+QString StreamingPreferences::streamingShortcutTitle(int action) const
+{
+    return StreamingShortcuts::get()->translatedTitle(
+        static_cast<StreamingShortcuts::Action>(action));
+}
+
+QString StreamingPreferences::formatStreamingShortcut(int modifiers, int key) const
+{
+    const auto native = StreamingShortcuts::nativeModifiersFromQt(Qt::KeyboardModifiers(modifiers));
+    return StreamingShortcuts::get()->displayText(StreamingShortcuts::Binding{ native, key });
 }

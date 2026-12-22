@@ -314,6 +314,7 @@ jobs:
         )
         for %%T in (
           keyboard_state
+          shortcut_config
           playback_volume
           mouse_mode
           cli_mouse_mode

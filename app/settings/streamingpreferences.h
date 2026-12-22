@@ -4,6 +4,7 @@
 #include <QRect>
 #include <QQmlEngine>
 #include <QString>
+#include <QVariantMap>
 #include <optional>
 
 class QSettings;
@@ -366,6 +367,16 @@ public:
 
     Q_INVOKABLE bool retranslate();
 
+    // 串流键盘快捷键：读取生效配置与立即持久化。modifiers 为 Qt::KeyboardModifiers。
+    Q_INVOKABLE QVariantList streamingShortcutRows() const;
+    Q_INVOKABLE QVariantMap checkStreamingShortcut(int action, int modifiers, int key) const;
+    Q_INVOKABLE bool setStreamingShortcut(int action, int modifiers, int key);
+    Q_INVOKABLE void resetStreamingShortcut(int action);
+    Q_INVOKABLE void resetAllStreamingShortcuts();
+    Q_INVOKABLE QString streamingShortcutDisplayText(int action) const;
+    Q_INVOKABLE QString streamingShortcutTitle(int action) const;
+    Q_INVOKABLE QString formatStreamingShortcut(int modifiers, int key) const;
+
     QStringList usbForwardingBoundDevices() const { return m_UsbForwardingBoundDevices; }
     void setUsbForwardingBoundDevices(const QStringList& devices);
 
@@ -554,6 +565,7 @@ signals:
     void usbForwardingBoundDevicesChanged();
     void fileClipboardSyncChanged();
     void rendererSelectionChanged();
+    void streamingShortcutsChanged();
 
 private:
     explicit StreamingPreferences(QQmlEngine *qmlEngine);

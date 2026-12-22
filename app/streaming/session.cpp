@@ -6013,15 +6013,16 @@ void Session::exec()
                 }
             }
 
-            // Ctrl+Alt+Shift+O toggles the Qt overlay menu.
-            const bool overlayMenuKey =
-                event.key.keysym.sym == SDLK_o || event.key.keysym.scancode == SDL_SCANCODE_O;
-            const bool overlayMenuShortcut = overlayMenuKey && (event.key.keysym.mod & KMOD_CTRL) &&
-                                             (event.key.keysym.mod & KMOD_ALT) &&
-                                             (event.key.keysym.mod & KMOD_SHIFT);
+            // 悬浮菜单组合键（默认 Ctrl+Alt+Shift+O）与设置页、输入层共享生效配置。
+            const bool overlayMenuKey = m_InputHandler->isKeyBoundToAction(
+                event.key, SdlInputHandler::KeyComboToggleOverlayMenu);
+            const bool overlayMenuShortcut =
+                event.key.state == SDL_PRESSED && m_InputHandler->matchSpecialKeyCombo(event.key) ==
+                                                      SdlInputHandler::KeyComboToggleOverlayMenu;
             if (m_WaylandStreamWindow != nullptr && overlayMenuKey) {
                 if (event.type == SDL_KEYDOWN && overlayMenuShortcut) {
                     if (!m_WaylandOverlayShortcutPressed && event.key.repeat == 0) {
+                        m_InputHandler->raiseAllKeys(true, true, true);
                         toggleQtOverlayMenu();
                     }
                     m_WaylandOverlayShortcutPressed = true;
@@ -6033,9 +6034,10 @@ void Session::exec()
                     }
                     break;
                 }
-            } else if (event.key.state == SDL_PRESSED && overlayMenuShortcut) {
-                // Preserve the established repeat and key-up behavior on every
-                // SDL-owned window path.
+            } else if (event.type == SDL_KEYDOWN && overlayMenuShortcut) {
+                // 本地消费该组合键，清理已转发的修饰键，避免远端修饰键卡住；
+                // 自动重复不再次触发菜单。
+                m_InputHandler->raiseAllKeys(true, true, true);
                 toggleQtOverlayMenu();
                 break;
             }

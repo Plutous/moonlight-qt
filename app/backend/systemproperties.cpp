@@ -21,6 +21,7 @@
 #include "gui/quitawareapplication.h"
 #include "gui/shortcuttext.h"
 #include "settings/streamingpreferences.h"
+#include "settings/streamingshortcuts.h"
 #include "streaming/session.h"
 #include "streaming/streamutils.h"
 #include "streaming/video/videoenhancement.h"
@@ -262,6 +263,11 @@ void SystemProperties::refreshCurrentDisplayMode()
 
 QString SystemProperties::streamingShortcutText(Qt::Key key) const
 {
+    // 既有提示文案按默认主键定位动作，始终展示当前生效的自定义快捷键。
+    const auto action = StreamingShortcuts::actionForDefaultKey(key);
+    if (action != StreamingShortcuts::ActionCount) {
+        return StreamingShortcuts::get()->displayText(action);
+    }
     return ShortcutText::streaming(key);
 }
 

@@ -5746,6 +5746,54 @@
             <source>While settings are open.</source>
             <translation>在设置打开时生效。</translation>
         </message>
+        <message>
+            <source>Reset</source>
+            <translation>恢复默认</translation>
+        </message>
+        <message>
+            <source>Already used by %1</source>
+            <translation>已被「%1」占用</translation>
+        </message>
+        <message>
+            <source>Reserved by the operating system</source>
+            <translation>操作系统保留快捷键</translation>
+        </message>
+        <message>
+            <source>Unsupported key combination</source>
+            <translation>不支持的按键组合</translation>
+        </message>
+        <message>
+            <source>At least one modifier key is required (Ctrl, Alt, Shift or Win)</source>
+            <translation>至少需要一个修饰键（Ctrl、Alt、Shift 或 Win）</translation>
+        </message>
+        <message>
+            <source>Reserved by Moonlight</source>
+            <translation>Moonlight 内部保留快捷键</translation>
+        </message>
+        <message>
+            <source>Invalid shortcut</source>
+            <translation>无效快捷键</translation>
+        </message>
+        <message>
+            <source>Restore all default keyboard shortcuts</source>
+            <translation>恢复全部默认键盘快捷键</translation>
+        </message>
+        <message>
+            <source>Only keyboard shortcuts are reset; other settings remain unchanged.</source>
+            <translation>仅重置键盘快捷键，其他设置保持不变。</translation>
+        </message>
+        <message>
+            <source>Restore defaults</source>
+            <translation>恢复默认</translation>
+        </message>
+        <message>
+            <source>Restore all keyboard shortcuts to their defaults?</source>
+            <translation>确定将所有键盘快捷键恢复为默认值吗？</translation>
+        </message>
+        <message>
+            <source>Read-only</source>
+            <translation>只读</translation>
+        </message>
     </context>
 <context>
     <name>DirectConnectionDialog</name>

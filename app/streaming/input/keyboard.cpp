@@ -6,6 +6,7 @@
 #include "keyboardstate.h"
 #include "mackeymapping.h"
 #include "mousemodestatus.h"
+#include "settings/streamingshortcuts.h"
 
 #define VK_0 0x30
 #define VK_A 0x41
@@ -17,63 +18,165 @@
 #define VK_NUMPAD0 0x60
 #endif
 
+// SDL2 与 SDL3 对单引号/反引号键码的命名不同（sdl2-compat 使用 SDL2 头文件）。
+#ifndef SDLK_APOSTROPHE
+#define SDLK_APOSTROPHE SDLK_QUOTE
+#endif
+#ifndef SDLK_GRAVE
+#define SDLK_GRAVE SDLK_BACKQUOTE
+#endif
+
 namespace {
-struct StreamingShortcut
+
+// 把 SDL 键码转换为配置模块使用的 Qt::Key。返回 0 表示不受支持的按键。
+// 先按 sym 匹配，保证拉丁键盘用户按看到的键触发；再按 scancode 匹配，保证
+// 非拉丁键盘用户在相同物理位置也能触发（与原有行为一致）。
+int sdlSymToQtKey(SDL_Keycode sym)
 {
-    SdlInputHandler::KeyCombo action;
-    Qt::Key letter;
-    const char* title;
-    const char* description = nullptr;
-    bool requiresDesktop = false;
-
-    // The streaming bindings use A–Z, with a US key position as a fallback.
-    SDL_Keycode keyCode() const { return SDLK_a + (letter - Qt::Key_A); }
-    SDL_Scancode scanCode() const { return SDL_Scancode(SDL_SCANCODE_A + (letter - Qt::Key_A)); }
-};
-
-using Input = SdlInputHandler;
-constexpr StreamingShortcut k_StreamingShortcuts[] = {
-    { Input::KeyComboQuit, Qt::Key_Q, QT_TRANSLATE_NOOP("ShortcutReference", "Disconnect stream") },
-    { Input::KeyComboUngrabInput, Qt::Key_Z,
-      QT_TRANSLATE_NOOP("ShortcutReference", "Toggle mouse capture"), nullptr, true },
-    { Input::KeyComboToggleFullScreen, Qt::Key_X,
-      QT_TRANSLATE_NOOP("ShortcutReference", "Toggle fullscreen"), nullptr, true },
-    { Input::KeyComboToggleStatsOverlay, Qt::Key_S,
-      QT_TRANSLATE_NOOP("ShortcutReference", "Toggle performance stats") },
-    { Input::KeyComboToggleMouseMode, Qt::Key_M,
-      QT_TRANSLATE_NOOP("ShortcutReference", "Switch relative and absolute mouse modes") },
-    { Input::KeyComboToggleCursorHide, Qt::Key_C,
-      QT_TRANSLATE_NOOP("ShortcutReference", "Toggle local rendering of the host cursor"),
-      QT_TRANSLATE_NOOP("ShortcutReference", "Requires absolute mouse mode.") },
-    { Input::KeyComboToggleMinimize, Qt::Key_D,
-      QT_TRANSLATE_NOOP("ShortcutReference", "Minimize stream window"), nullptr, true },
-    { Input::KeyComboPasteText, Qt::Key_V,
-      QT_TRANSLATE_NOOP("ShortcutReference", "Type clipboard text on the host") },
-    { Input::KeyComboTogglePointerRegionLock, Qt::Key_L,
-      QT_TRANSLATE_NOOP("ShortcutReference", "Toggle pointer region lock"),
-      QT_TRANSLATE_NOOP("ShortcutReference", "Requires absolute mouse mode.") },
-    { Input::KeyComboQuitAndExit, Qt::Key_E,
-      QT_TRANSLATE_NOOP("ShortcutReference", "Disconnect and quit Moonlight") },
-    { Input::KeyComboToggleKeyboardGrab, Qt::Key_K,
-      QT_TRANSLATE_NOOP("ShortcutReference", "Toggle system shortcut capture"), nullptr, true },
-};
-static_assert(sizeof(k_StreamingShortcuts) / sizeof(k_StreamingShortcuts[0]) == Input::KeyComboMax);
+    if (sym >= SDLK_a && sym <= SDLK_z) {
+        return Qt::Key_A + (sym - SDLK_a);
+    }
+    if (sym >= SDLK_0 && sym <= SDLK_9) {
+        return Qt::Key_0 + (sym - SDLK_0);
+    }
+    if (sym >= SDLK_F1 && sym <= SDLK_F24) {
+        return Qt::Key_F1 + (sym - SDLK_F1);
+    }
+    switch (sym) {
+    case SDLK_MINUS:
+        return Qt::Key_Minus;
+    case SDLK_EQUALS:
+        return Qt::Key_Equal;
+    case SDLK_LEFTBRACKET:
+        return Qt::Key_BracketLeft;
+    case SDLK_RIGHTBRACKET:
+        return Qt::Key_BracketRight;
+    case SDLK_BACKSLASH:
+        return Qt::Key_Backslash;
+    case SDLK_SEMICOLON:
+        return Qt::Key_Semicolon;
+    case SDLK_APOSTROPHE:
+        return Qt::Key_Apostrophe;
+    case SDLK_COMMA:
+        return Qt::Key_Comma;
+    case SDLK_PERIOD:
+        return Qt::Key_Period;
+    case SDLK_SLASH:
+        return Qt::Key_Slash;
+    case SDLK_GRAVE:
+        return Qt::Key_QuoteLeft;
+    case SDLK_SPACE:
+        return Qt::Key_Space;
+    case SDLK_TAB:
+        return Qt::Key_Tab;
+    case SDLK_BACKSPACE:
+        return Qt::Key_Backspace;
+    case SDLK_RETURN:
+        return Qt::Key_Return;
+    case SDLK_KP_ENTER:
+        return Qt::Key_Enter;
+    case SDLK_DELETE:
+        return Qt::Key_Delete;
+    case SDLK_INSERT:
+        return Qt::Key_Insert;
+    case SDLK_HOME:
+        return Qt::Key_Home;
+    case SDLK_END:
+        return Qt::Key_End;
+    case SDLK_PAGEUP:
+        return Qt::Key_PageUp;
+    case SDLK_PAGEDOWN:
+        return Qt::Key_PageDown;
+    case SDLK_LEFT:
+        return Qt::Key_Left;
+    case SDLK_RIGHT:
+        return Qt::Key_Right;
+    case SDLK_UP:
+        return Qt::Key_Up;
+    case SDLK_DOWN:
+        return Qt::Key_Down;
+    default:
+        return 0;
+    }
 }
+
+int sdlScancodeToQtKey(SDL_Scancode scancode)
+{
+    if (scancode >= SDL_SCANCODE_A && scancode <= SDL_SCANCODE_Z) {
+        return Qt::Key_A + (scancode - SDL_SCANCODE_A);
+    }
+    if (scancode >= SDL_SCANCODE_0 && scancode <= SDL_SCANCODE_9) {
+        return Qt::Key_0 + (scancode - SDL_SCANCODE_0);
+    }
+    if (scancode >= SDL_SCANCODE_F1 && scancode <= SDL_SCANCODE_F12) {
+        return Qt::Key_F1 + (scancode - SDL_SCANCODE_F1);
+    }
+    if (scancode >= SDL_SCANCODE_F13 && scancode <= SDL_SCANCODE_F24) {
+        return Qt::Key_F13 + (scancode - SDL_SCANCODE_F13);
+    }
+    switch (scancode) {
+    case SDL_SCANCODE_MINUS:
+        return Qt::Key_Minus;
+    case SDL_SCANCODE_EQUALS:
+        return Qt::Key_Equal;
+    case SDL_SCANCODE_LEFTBRACKET:
+        return Qt::Key_BracketLeft;
+    case SDL_SCANCODE_RIGHTBRACKET:
+        return Qt::Key_BracketRight;
+    case SDL_SCANCODE_BACKSLASH:
+        return Qt::Key_Backslash;
+    case SDL_SCANCODE_SEMICOLON:
+        return Qt::Key_Semicolon;
+    case SDL_SCANCODE_APOSTROPHE:
+        return Qt::Key_Apostrophe;
+    case SDL_SCANCODE_COMMA:
+        return Qt::Key_Comma;
+    case SDL_SCANCODE_PERIOD:
+        return Qt::Key_Period;
+    case SDL_SCANCODE_SLASH:
+        return Qt::Key_Slash;
+    case SDL_SCANCODE_GRAVE:
+        return Qt::Key_QuoteLeft;
+    case SDL_SCANCODE_SPACE:
+        return Qt::Key_Space;
+    case SDL_SCANCODE_TAB:
+        return Qt::Key_Tab;
+    case SDL_SCANCODE_BACKSPACE:
+        return Qt::Key_Backspace;
+    case SDL_SCANCODE_RETURN:
+        return Qt::Key_Return;
+    case SDL_SCANCODE_KP_ENTER:
+        return Qt::Key_Enter;
+    case SDL_SCANCODE_DELETE:
+        return Qt::Key_Delete;
+    case SDL_SCANCODE_INSERT:
+        return Qt::Key_Insert;
+    case SDL_SCANCODE_HOME:
+        return Qt::Key_Home;
+    case SDL_SCANCODE_END:
+        return Qt::Key_End;
+    case SDL_SCANCODE_PAGEUP:
+        return Qt::Key_PageUp;
+    case SDL_SCANCODE_PAGEDOWN:
+        return Qt::Key_PageDown;
+    case SDL_SCANCODE_LEFT:
+        return Qt::Key_Left;
+    case SDL_SCANCODE_RIGHT:
+        return Qt::Key_Right;
+    case SDL_SCANCODE_UP:
+        return Qt::Key_Up;
+    case SDL_SCANCODE_DOWN:
+        return Qt::Key_Down;
+    default:
+        return 0;
+    }
+}
+
+} // namespace
 
 QVariantList SdlInputHandler::streamingKeyboardShortcuts(bool hasDesktopEnvironment)
 {
-    QVariantList rows;
-    for (const auto& shortcut : k_StreamingShortcuts) {
-        if (shortcut.requiresDesktop && !hasDesktopEnvironment) {
-            continue;
-        }
-        rows.append(QVariantMap{
-            { QStringLiteral("title"), QString::fromLatin1(shortcut.title) },
-            { QStringLiteral("description"), QString::fromLatin1(shortcut.description) },
-            { QStringLiteral("keys"), ShortcutText::streaming(shortcut.letter) },
-        });
-    }
-    return rows;
+    return StreamingShortcuts::get()->rows(hasDesktopEnvironment);
 }
 
 void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
@@ -254,6 +357,13 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
         updateKeyboardGrabState();
         break;
 
+    case KeyComboToggleOverlayMenu:
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Detected overlay menu toggle combo");
+        if (Session::get() != nullptr) {
+            Session::get()->toggleQtOverlayMenu();
+        }
+        break;
+
     default:
         Q_UNREACHABLE();
     }
@@ -330,39 +440,55 @@ void SdlInputHandler::requestHostCursorToggle()
                                 result == KeyboardState::ShortcutResult::Queued ? 2000 : 4000);
 }
 
+static_assert(StreamingShortcuts::ActionCount == SdlInputHandler::KeyComboMax,
+              "StreamingShortcuts::Action must match SdlInputHandler::KeyCombo");
+
 SdlInputHandler::KeyCombo
 SdlInputHandler::matchSpecialKeyCombo(const SDL_KeyboardEvent& event) const
 {
-    // Check for our special key combos
-    if (!event.repeat && (event.state == SDL_PRESSED) && (event.keysym.mod & KMOD_CTRL) &&
-        (event.keysym.mod & KMOD_ALT) && (event.keysym.mod & KMOD_SHIFT)) {
-        // First we test the SDLK combos for matches,
-        // that way we ensure that latin keyboard users
-        // can match to the key they see on their keyboards.
-        // If nothing matches that, we'll then go on to
-        // checking scancodes so non-latin keyboard users
-        // can have working hotkeys (though possibly in
-        // odd positions). We must do all SDLK tests before
-        // any scancode tests to avoid issues in cases
-        // where the SDLK for one shortcut collides with
-        // the scancode of another.
+    if (event.repeat || event.state != SDL_PRESSED) {
+        return KeyComboMax;
+    }
 
-        for (const auto& shortcut : k_StreamingShortcuts) {
-            if ((!shortcut.requiresDesktop || m_HasDesktopEnvironment) &&
-                event.keysym.sym == shortcut.keyCode()) {
-                return shortcut.action;
-            }
+    const StreamingShortcuts* shortcuts = StreamingShortcuts::get();
+    const quint32 nativeModifiers = StreamingShortcuts::nativeModifiersFromSdl(event.keysym.mod);
+
+    // 先测试 SDLK，保证拉丁键盘用户按看到的字符触发；再测试 scancode，保证
+    // 非拉丁键盘用户在相同物理位置也能触发。所有 SDLK 测试必须先于 scancode 测试。
+    const int symKey = sdlSymToQtKey(event.keysym.sym);
+    if (symKey != 0) {
+        const auto action = shortcuts->match(nativeModifiers, symKey);
+        if (action != StreamingShortcuts::ActionCount &&
+            (!StreamingShortcuts::definition(action).requiresDesktop || m_HasDesktopEnvironment)) {
+            return static_cast<KeyCombo>(action);
         }
+    }
 
-        for (const auto& shortcut : k_StreamingShortcuts) {
-            if ((!shortcut.requiresDesktop || m_HasDesktopEnvironment) &&
-                event.keysym.scancode == shortcut.scanCode()) {
-                return shortcut.action;
-            }
+    const int scanKey = sdlScancodeToQtKey(event.keysym.scancode);
+    if (scanKey != 0) {
+        const auto action = shortcuts->match(nativeModifiers, scanKey);
+        if (action != StreamingShortcuts::ActionCount &&
+            (!StreamingShortcuts::definition(action).requiresDesktop || m_HasDesktopEnvironment)) {
+            return static_cast<KeyCombo>(action);
         }
     }
 
     return KeyComboMax;
+}
+
+bool SdlInputHandler::isKeyBoundToAction(const SDL_KeyboardEvent& event, KeyCombo combo) const
+{
+    if (combo < 0 || combo >= KeyComboMax) {
+        return false;
+    }
+    const int boundKey =
+        StreamingShortcuts::get()->binding(static_cast<StreamingShortcuts::Action>(combo)).key;
+    if (boundKey == 0) {
+        return false;
+    }
+    // 与 matchSpecialKeyCombo 一致：先 sym 后 scancode，兼容非拉丁键盘布局。
+    return sdlSymToQtKey(event.keysym.sym) == boundKey ||
+           sdlScancodeToQtKey(event.keysym.scancode) == boundKey;
 }
 
 void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
@@ -376,6 +502,9 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
     }
     const auto combo = matchSpecialKeyCombo(*event);
     if (combo != KeyComboMax) {
+        // 快捷键在本地消费：此前修饰键的按下事件已转发至远端，
+        // 强制释放所有按键，避免远端修饰键卡住或误发完整组合键。
+        raiseAllKeys(true, true, true);
         performSpecialKeyCombo(combo);
         return;
     }
