@@ -144,6 +144,7 @@ CenteredGridView {
         model.initialize(ComputerManager)
         model.pairingCompleted.connect(pairingComplete)
         model.connectionTestCompleted.connect(testConnectionDialog.connectionTestComplete)
+        model.latencyTestCompleted.connect(latencyTestDialog.latencyTestComplete)
         return model
     }
 
@@ -491,6 +492,14 @@ CenteredGridView {
                         testConnectionDialog.open()
                     }
                 }
+                NavigableMenuItem {
+                    text: qsTr("Test Network Latency")
+                    visible: model.online && model.paired
+                    onTriggered: {
+                        computerModel.testLatencyForComputer(index)
+                        latencyTestDialog.open()
+                    }
+                }
 
                 NavigableMenuItem {
                     text: qsTr("Rename PC")
@@ -633,6 +642,47 @@ CenteredGridView {
             }
 
             // Stop showing the spinner and show the image instead
+            showSpinner = false
+        }
+    }
+
+    NavigableMessageDialog {
+        id: latencyTestDialog
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        standardButtons: DialogButtonBox.Ok
+
+        onAboutToShow: {
+            latencyTestDialog.text = Brand.text(qsTr("Measuring network latency to the host…")) + "\n\n" + qsTr("This may take a few seconds…")
+            showSpinner = true
+        }
+
+        function networkTypeText(key) {
+            if (key === "lan") return qsTr("LAN")
+            if (key === "vpn") return qsTr("VPN")
+            if (key === "unknown") return qsTr("Unknown")
+            return qsTr("Unknown")
+        }
+
+        function latencyTestComplete(hostAddress, localAddress, networkType,
+                                     avgMs, minMs, maxMs, lossPercent) {
+            var details = qsTr("Host: %1").arg(hostAddress) + "\n" +
+                          qsTr("Local: %1").arg(localAddress || qsTr("Unavailable")) + "\n" +
+                          qsTr("Network: %1").arg(networkTypeText(networkType))
+
+            if (avgMs < 0) {
+                text = Brand.text(qsTr("Could not reach the host at %1.").arg(hostAddress) + "\n\n" +
+                                  details + "\n\n" +
+                                  qsTr("Make sure the host is online and not blocked by a firewall."))
+                imageSrc = "qrc:/res/baseline-error_outline-24px.svg"
+            }
+            else {
+                text = Brand.text(qsTr("Network latency to %1").arg(hostAddress) + "\n\n" +
+                                  details + "\n\n" +
+                                  qsTr("Average: %1 ms · Min: %2 ms · Max: %3 ms · Packet loss: %4%")
+                                      .arg(avgMs).arg(minMs).arg(maxMs).arg(lossPercent) + "\n\n" +
+                                  qsTr("Based on 4 TCP connections to the host's service port."))
+                imageSrc = "qrc:/res/baseline-check_circle_outline-24px.svg"
+            }
             showSpinner = false
         }
     }

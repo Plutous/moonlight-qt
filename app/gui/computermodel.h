@@ -45,6 +45,10 @@ public:
 
     Q_INVOKABLE void testConnectionForComputer(int computerIndex);
 
+    // Measure TCP handshake latency to the host's HTTPS port. The result is
+    // delivered asynchronously via latencyTestCompleted().
+    Q_INVOKABLE void testLatencyForComputer(int computerIndex);
+
     Q_INVOKABLE void wakeComputer(int computerIndex);
 
     Q_INVOKABLE void renameComputer(int computerIndex, QString name);
@@ -65,6 +69,14 @@ public:
 signals:
     void pairingCompleted(QVariant error);
     void connectionTestCompleted(int result, QString blockedPorts);
+
+    // avgMs/minMs/maxMs are -1 when the host could not be reached.
+    // hostAddress/localAddress are the peer and client-side addresses used by
+    // the TCP probes; networkType holds a stable English key that QML
+    // translates (LAN/VPN/Unknown).
+    void latencyTestCompleted(QString hostAddress, QString localAddress,
+                              QString networkType, int avgMs, int minMs, int maxMs,
+                              int lossPercent);
 
 private slots:
     void handleComputerStateChanged(NvComputer* computer);

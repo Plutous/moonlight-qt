@@ -3306,6 +3306,62 @@
             <translation>网络测试</translation>
         </message>
         <message>
+            <source>Test Network Latency</source>
+            <translation>测试网络延迟</translation>
+        </message>
+        <message>
+            <source>Measuring network latency to the host…</source>
+            <translation>正在测量到主机的网络延迟……</translation>
+        </message>
+        <message>
+            <source>Could not reach the host at %1.</source>
+            <translation>无法连接到主机 %1。</translation>
+        </message>
+        <message>
+            <source>Make sure the host is online and not blocked by a firewall.</source>
+            <translation>请确认主机在线且未被防火墙阻止。</translation>
+        </message>
+        <message>
+            <source>Network latency to %1</source>
+            <translation>到 %1 的网络延迟</translation>
+        </message>
+        <message>
+            <source>Average: %1 ms · Min: %2 ms · Max: %3 ms · Packet loss: %4%</source>
+            <translation>平均：%1 毫秒 · 最小：%2 毫秒 · 最大：%3 毫秒 · 丢包率：%4%</translation>
+        </message>
+        <message>
+            <source>Based on 4 TCP connections to the host's service port.</source>
+            <translation>基于到主机服务端口的 4 次 TCP 连接测量。</translation>
+        </message>
+        <message>
+            <source>Host: %1</source>
+            <translation>主机：%1</translation>
+        </message>
+        <message>
+            <source>Local: %1</source>
+            <translation>本机：%1</translation>
+        </message>
+        <message>
+            <source>Network: %1</source>
+            <translation>网络：%1</translation>
+        </message>
+        <message>
+            <source>LAN</source>
+            <translation>局域网</translation>
+        </message>
+        <message>
+            <source>VPN</source>
+            <translation>VPN</translation>
+        </message>
+        <message>
+            <source>Unknown</source>
+            <translation>未知</translation>
+        </message>
+        <message>
+            <source>Unavailable</source>
+            <translation>不可用</translation>
+        </message>
+        <message>
             <location line="+8"></location>
             <source>Rename PC</source>
             <translation>重命名计算机</translation>

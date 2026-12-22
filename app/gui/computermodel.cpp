@@ -3,8 +3,12 @@
 #include "backend/nvcomputer.h"
 
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QReadLocker>
+#include <QTcpSocket>
+#include <QThread>
 #include <QThreadPool>
+#include <QVector>
 #include <QWriteLocker>
 #include <utility>
 
@@ -339,6 +343,131 @@ void ComputerModel::testConnectionForComputer(int)
     QObject::connect(testConnectionTask, &DeferredTestConnectionTask::connectionTestCompleted,
                      this, &ComputerModel::connectionTestCompleted);
     QThreadPool::globalInstance()->start(testConnectionTask);
+}
+
+// Measures the TCP handshake time to the host's active service port. This is
+// a close approximation of the RTT in the streaming performance overlay, and
+// unlike an ICMP ping it works without elevated privileges on every platform.
+// Metadata (network type) is collected on the GUI thread and passed in as a
+// stable key so the worker never touches the model.
+class DeferredLatencyTestTask : public QObject, public QRunnable
+{
+    Q_OBJECT
+public:
+    DeferredLatencyTestTask(const NvAddress& target, QString networkType)
+        : m_Target(target.toString()), m_Address(target.address()), m_Port(target.port()),
+          m_NetworkType(std::move(networkType)) {}
+
+    void run() override
+    {
+        const int sampleCount = 4;
+        const int connectTimeoutMs = 1000;
+        QVector<int> samples;
+        samples.reserve(sampleCount);
+        int failures = 0;
+        QString localAddress;
+
+        for (int i = 0; i < sampleCount; ++i) {
+            if (i > 0) {
+                QThread::msleep(100);
+            }
+
+            QTcpSocket socket;
+            QElapsedTimer timer;
+            timer.start();
+            socket.connectToHost(m_Address, m_Port);
+            if (socket.waitForConnected(connectTimeoutMs)) {
+                // The local endpoint chosen by the OS is the most accurate
+                // picture of which client interface actually reaches the host.
+                if (localAddress.isEmpty()) {
+                    localAddress = socket.localAddress().toString();
+                }
+                samples.append(static_cast<int>(timer.elapsed()));
+                socket.disconnectFromHost();
+                if (socket.state() != QAbstractSocket::UnconnectedState) {
+                    socket.waitForDisconnected(100);
+                }
+            }
+            else {
+                ++failures;
+            }
+        }
+
+        if (samples.isEmpty()) {
+            emit latencyTestCompleted(m_Target, localAddress, m_NetworkType,
+                                      -1, -1, -1, 100);
+            return;
+        }
+
+        int sum = 0;
+        int minMs = samples.first();
+        int maxMs = samples.first();
+        for (int sample : samples) {
+            sum += sample;
+            minMs = qMin(minMs, sample);
+            maxMs = qMax(maxMs, sample);
+        }
+
+        emit latencyTestCompleted(m_Target, localAddress, m_NetworkType,
+                                  sum / samples.size(), minMs, maxMs,
+                                  failures * 100 / sampleCount);
+    }
+
+signals:
+    void latencyTestCompleted(QString hostAddress, QString localAddress,
+                              QString networkType, int avgMs, int minMs, int maxMs,
+                              int lossPercent);
+
+private:
+    QString m_Target;
+    QString m_Address;
+    quint16 m_Port;
+    QString m_NetworkType;
+};
+
+void ComputerModel::testLatencyForComputer(int computerIndex)
+{
+    if (computerIndex < 0 || computerIndex >= m_Computers.count()) {
+        qWarning() << "Invalid computer index for testLatencyForComputer:" << computerIndex;
+        return;
+    }
+
+    NvComputer* computer = m_Computers[computerIndex];
+
+    // getActiveAddressReachability() takes the computer lock internally, so
+    // call it before locking ourselves (Qt's read-write lock isn't recursive).
+    // The result is cached for an online host, so this is normally just a lookup.
+    QString networkType;
+    switch (computer->getActiveAddressReachability()) {
+    case NvComputer::RI_LAN:
+        networkType = QStringLiteral("lan");
+        break;
+    case NvComputer::RI_VPN:
+        networkType = QStringLiteral("vpn");
+        break;
+    default:
+        networkType = QStringLiteral("unknown");
+        break;
+    }
+
+    NvAddress target;
+    {
+        QReadLocker lock(&computer->lock);
+        if (computer->state != NvComputer::CS_ONLINE || computer->activeAddress.isNull()) {
+            emit latencyTestCompleted(QString(), QString(), QString(), -1, -1, -1, 100);
+            return;
+        }
+
+        // Use the exact address:port that the host was last reached on. The
+        // advertised HTTPS port can differ behind WAN port forwarding, while
+        // this one is already known to be reachable.
+        target = computer->activeAddress;
+    }
+
+    auto* task = new DeferredLatencyTestTask(target, networkType);
+    QObject::connect(task, &DeferredLatencyTestTask::latencyTestCompleted,
+                     this, &ComputerModel::latencyTestCompleted);
+    QThreadPool::globalInstance()->start(task);
 }
 
 void ComputerModel::pairComputer(int computerIndex, QString pin)
